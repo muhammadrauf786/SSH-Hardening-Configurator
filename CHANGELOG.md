@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.1] - 2027-01-02
+
+### Fixed
+
+- Parser now follows OpenSSH semantics for the checked directives: equals syntax is read, the first value obtained wins over later duplicates, and Match block directives are no longer treated as global settings
+- Missing PasswordAuthentication is flagged, because the OpenSSH default is yes
+- ClientAliveInterval must be a positive number of seconds; 0, negative and non-numeric values are flagged
+- Findings exit 1 and a clean result exits 0, so scripts can gate on the result
+- An empty model reply is reported as no snippet instead of crashing
+- Tests expanded from one to seven, covering parser semantics and defaults
+
 ## [0.1.0] - 2026-12-27
 
 Initial public release, published 2026-12-27.

@@ -1,20 +1,21 @@
 # SSH Hardening Configurator: Four Check sshd_config Sketch
 
-A small Python scanner that reads one sshd_config file, flags three explicit yes settings and a missing idle interval, and asks a model for a hardened snippet.
+A small Python scanner that reads one sshd_config file, flags three insecure yes settings (including the PasswordAuthentication default when the directive is missing) and a missing or non-positive idle interval, and asks a model for a hardened snippet.
 
 Full write-up: https://muhammadrauf.com/ssh-hardening-checker-python-sshd-config-audit/
 
 ## Honest scope, read first
 
-Verified on 2026-12-27: this is not an SSH audit. The complete checks are PermitRootLogin yes, PasswordAuthentication yes, X11Forwarding yes, and ClientAliveInterval missing. OpenSSH first value wins is inverted by the parser, so yes then no reads secure and no then yes is flagged. Equals syntax is invisible. Include files are never opened and Match blocks are flattened into global settings. An empty file reports only the missing interval, defaults are not modelled. KbdInteractiveAuthentication yes, PermitEmptyPasswords yes, forwarding yes, and MaxAuthTries 100 all read secure. ClientAliveInterval 0, abc, or 999999 is accepted. Findings and secure results both exit zero. The model receives only finding sentences, the config is unused, and the snippet is not syntax checked. Live model behaviour was not verified; fake replies forced empty choices and empty content.
+This is not a full SSH audit. The complete checks are PermitRootLogin yes, PasswordAuthentication yes or missing (the OpenSSH default is yes), X11Forwarding yes, and ClientAliveInterval missing or not a positive number of seconds. The parser follows OpenSSH semantics for these directives: keywords are case-insensitive, "keyword value" and "keyword=value" are both read, the first value obtained for a keyword wins over later duplicates, and directives inside a Match block are conditional, not global, so they are not collected. Include files are still never opened, so drop-in configs can change the effective settings unseen. KbdInteractiveAuthentication yes, PermitEmptyPasswords yes, forwarding yes, and MaxAuthTries 100 still read secure. A very large ClientAliveInterval is accepted. Findings exit 1 and a clean result exits 0, so scripts can gate on it. The model receives only finding sentences, the config is unused, and the snippet is not syntax checked. Live model behaviour was not verified; an empty model reply is reported as no snippet instead of crashing.
 
 ## Features
 
-- sshd_config line parsing with comments and whitespace
-- Four baseline checks: root login, password auth, X11 forwarding, idle interval presence
+- sshd_config parsing with comments, equals syntax, first value wins, and Match blocks kept out of the global settings
+- Four baseline checks: root login, password auth (including its default), X11 forwarding, idle interval present and positive
+- Exit code 1 when findings exist, 0 when clean
 - AI hardened snippet suggestion for flagged settings
-- Honest degradation when the model package or key is missing
-- One unit test covering root, password, and missing interval findings
+- Honest degradation when the model package, key, or reply is missing
+- Seven unit tests covering the checks and parser semantics
 
 ## Installation
 
@@ -33,13 +34,13 @@ Run against a copy only. Set OPENAI_API_KEY only if you accept the prompt behavi
 python -m unittest discover -s tests -v
 ```
 
-One test passes. Probes on 2026-12-27 verified duplicate order inversion, equals syntax missed, Include not followed, Match flattening, empty file defaults missed, keyboard interactive passwords passing, invalid interval values accepted, and findings exiting zero.
+Seven tests pass, covering equals syntax, first value wins in both orders, Match blocks not counting as global, the missing PasswordAuthentication default, non-positive interval values, and a clean config. The CLI was also run directly: findings exit 1, a clean config exits 0.
 
 ## Limitations
 
-- Four checks only, defaults and drop-ins not modelled
-- First value, equals syntax, Include, and Match semantics not handled
-- No value validation, severity, evidence, or pipeline exit codes
+- Four checks only; other directives such as KbdInteractiveAuthentication and PermitEmptyPasswords are not checked
+- Include files and drop-ins are not followed, so the effective config can differ
+- No severity levels or line evidence in findings
 - Model snippet ungrounded in the config and not syntax checked
 - Banner lines before JSON output
 
